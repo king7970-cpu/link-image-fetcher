@@ -383,27 +383,41 @@
 
     btn.disabled = true;
     const originalText = btn.textContent;
-    btn.innerHTML = '<span class="spinner"></span>מוריד...';
 
-    try {
-      const res = await fetch('/api/download', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-app-token': TOKEN },
-        body: JSON.stringify({ url, account }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'שגיאה');
-      $('urlInput').value = '';
-      hintBox.textContent = `נשמרו ${data.files.length} קבצים בהצלחה`;
-      hintBox.hidden = false;
-      loadHistory();
-    } catch (e) {
-      errBox.textContent = 'שגיאה: ' + e.message;
-      errBox.hidden = false;
-    } finally {
-      btn.disabled = false;
-      btn.textContent = originalText;
+    const MAX_ATTEMPTS = 3;
+    let lastError = null;
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      btn.innerHTML = '<span class="spinner"></span>מוריד' + (attempt > 1 ? ' (ניסיון ' + attempt + '/' + MAX_ATTEMPTS + ')' : '...') + '';
+      try {
+        const res = await fetch('/api/download', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-app-token': TOKEN },
+          body: JSON.stringify({ url, account }),
+        });
+        let data;
+        try {
+          data = await res.json();
+        } catch (_) {
+          throw new Error('השרת לא הגיב כראוי (ייתכן עומס רגעי)');
+        }
+        if (!res.ok) throw new Error(data.error || 'שגיאה');
+        $('urlInput').value = '';
+        hintBox.textContent = `נשמרו ${data.files.length} קבצים בהצלחה`;
+        hintBox.hidden = false;
+        loadHistory();
+        lastError = null;
+        break;
+      } catch (e) {
+        lastError = e;
+        if (attempt < MAX_ATTEMPTS) await new Promise((r) => setTimeout(r, 2000));
+      }
     }
+    if (lastError) {
+      errBox.textContent = 'שגיאה: ' + lastError.message;
+      errBox.hidden = false;
+    }
+    btn.disabled = false;
+    btn.textContent = originalText;
   });
   $('urlInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('downloadBtn').click(); });
 
