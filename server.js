@@ -78,10 +78,24 @@ app.post('/api/download', checkToken, async (req, res) => {
     return res.status(400).json({ error: 'בחר חשבון יעד' });
   }
 
+  const TRANSIENT_RE = /navigating|Execution context was destroyed|Target closed|Timeout.*exceeded/i;
+  async function extractWithRetry(attempts = 3) {
+    let lastErr;
+    for (let i = 0; i < attempts; i++) {
+      try {
+        return isChatGptShareLink(url)
+          ? await extractChatGptImages(url)
+          : await extractGenericImages(url);
+      } catch (e) {
+        lastErr = e;
+        if (!TRANSIENT_RE.test(e.message) || i === attempts - 1) throw e;
+      }
+    }
+    throw lastErr;
+  }
+
   try {
-    const images = isChatGptShareLink(url)
-      ? await extractChatGptImages(url)
-      : await extractGenericImages(url);
+    const images = await extractWithRetry();
 
     if (images.length === 0) {
       return res.status(404).json({ error: 'No images found at that link' });
