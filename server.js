@@ -83,9 +83,12 @@ app.post('/api/download', checkToken, async (req, res) => {
     let lastErr;
     for (let i = 0; i < attempts; i++) {
       try {
-        return isChatGptShareLink(url)
+        const images = isChatGptShareLink(url)
           ? await extractChatGptImages(url)
           : await extractGenericImages(url);
+        if (images.length > 0 || i === attempts - 1) return images;
+        // Page sometimes reports no images simply because it hadn't finished
+        // rendering them yet; retry like a transient failure.
       } catch (e) {
         lastErr = e;
         if (!TRANSIENT_RE.test(e.message) || i === attempts - 1) throw e;
