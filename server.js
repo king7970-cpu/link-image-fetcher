@@ -69,30 +69,6 @@ app.post('/api/history/clear', checkToken, (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/debug-render', checkToken, async (req, res) => {
-  const url = req.query.url;
-  if (!url) return res.status(400).json({ error: 'Missing url' });
-  const { chromium } = require('playwright');
-  const browser = await chromium.launch({ headless: true });
-  try {
-    const page = await browser.newPage();
-    await page.goto(url, { waitUntil: 'networkidle', timeout: 45000 });
-    await page.waitForTimeout(1500);
-    const html = await page.content();
-    res.json({
-      length: html.length,
-      hasEnc: html.includes('public_content/enc/'),
-      hasFileId: /file_[0-9a-f]{32}/i.test(html),
-      title: await page.title(),
-      snippet: html.slice(0, 500),
-    });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  } finally {
-    await browser.close();
-  }
-});
-
 app.post('/api/download', checkToken, async (req, res) => {
   const { url, account } = req.body || {};
   if (!url || typeof url !== 'string') {
