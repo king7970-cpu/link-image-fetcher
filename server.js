@@ -79,7 +79,7 @@ app.post('/api/download', checkToken, async (req, res) => {
   }
 
   const TRANSIENT_RE = /navigating|Execution context was destroyed|Target closed|Timeout.*exceeded/i;
-  async function extractWithRetry(attempts = 3) {
+  async function extractWithRetry(attempts = 4) {
     let lastErr;
     for (let i = 0; i < attempts; i++) {
       try {
